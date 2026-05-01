@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pancreatic Tumor Detection & Localization</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Source Sans Pro", "Segoe UI", sans-serif;
+      background: #f0f2f6;
+      color: #262730;
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* ── Sidebar ── */
+    #sidebar {
+      width: 260px;
+      min-width: 260px;
+      background: #ffffff;
+      border-right: 1px solid #e0e0e0;
+      padding: 1.5rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    #sidebar .logo {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #1a73e8;
+      margin-bottom: 0.5rem;
+    }
+
+    #sidebar hr { border: none; border-top: 1px solid #e0e0e0; margin: 0.4rem 0; }
+
+    #sidebar h4 {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #444;
+      margin-bottom: 0.3rem;
+    }
+
+    #sidebar p, #sidebar li {
+      font-size: 0.82rem;
+      color: #555;
+      line-height: 1.6;
+    }
+
+    #sidebar ul { padding-left: 1.1rem; }
+
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: #444;
+      margin-bottom: 0.3rem;
+    }
+
+    #threshold-slider {
+      width: 100%;
+      accent-color: #1a73e8;
+    }
+
+    #sidebar small {
+      font-size: 0.75rem;
+      color: #888;
+      line-height: 1.5;
+    }
+
+    /* ── Main content ── */
+    #main {
+      flex: 1;
+      padding: 2rem 2.5rem;
+      overflow-y: auto;
+    }
+
+    .main-header {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #1a73e8;
+      margin-bottom: 0.2rem;
+    }
+
+    .sub-header {
+      font-size: 1rem;
+      color: #555;
+      margin-bottom: 1.5rem;
+    }
+
+    /* ── Tabs ── */
+    .tab-bar {
+      display: flex;
+      gap: 8px;
+      border-bottom: 2px solid #e0e0e0;
+      margin-bottom: 1.5rem;
+    }
+
+    .tab-btn {
+      padding: 0.5rem 1.5rem;
+      font-size: 1rem;
+      font-weight: 600;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      border-radius: 8px 8px 0 0;
+      color: #666;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .tab-btn.active {
+      background: #1a73e8;
+      color: #fff;
+    }
+
+    .tab-btn:hover:not(.active) { background: #e8f0fe; color: #1a73e8; }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── Upload grid ── */
+    .upload-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.2rem;
+      margin-bottom: 1.2rem;
+    }
+
+    .upload-box {
+      background: #fff;
+      border: 2px dashed #c5cae9;
+      border-radius: 12px;
+      padding: 1.2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+
+    .upload-box:hover { border-color: #1a73e8; }
+    .upload-box h4 { font-size: 0.9rem; color: #333; margin-bottom: 0.6rem; }
+    .upload-box p  { font-size: 0.78rem; color: #888; margin-top: 0.4rem; }
+
+    .upload-box input[type="file"] { display: none; }
+
+    .upload-box label {
+      display: inline-block;
+      background: #1a73e8;
+      color: #fff;
+      padding: 0.4rem 1rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .upload-box label:hover { background: #1558b0; }
+    .file-name { font-size: 0.8rem; color: #1a73e8; margin-top: 0.4rem; word-break: break-all; }
+
+    /* ── Buttons ── */
+    .btn-primary {
+      background: #1a73e8;
+      color: #fff;
+      border: none;
+      padding: 0.6rem 1.6rem;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-primary:hover { background: #1558b0; }
+    .btn-primary:disabled { background: #aaa; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: #fff;
+      color: #1a73e8;
+      border: 2px solid #1a73e8;
+      padding: 0.5rem 1.4rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-secondary:hover { background: #e8f0fe; }
+
+    /* ── Metric cards ── */
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.8rem;
+      margin: 1rem 0;
+    }
+
+    .metric-card {
+      background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+      border-radius: 12px;
+      padding: 1rem 1.2rem;
+      border-left: 4px solid #1a73e8;
+    }
+
+    .metric-card h3 { font-size: 0.78rem; color: #666; margin-bottom: 0.3rem; font-weight: 600; }
+    .metric-card p  { font-size: 1.4rem; font-weight: 700; color: #1a73e8; }
+
+    .detection-positive { border-left-color: #e53935; }
+    .detection-positive p { color: #e53935; }
+    .detection-negative { border-left-color: #43a047; }
+    .detection-negative p { color: #43a047; }
+
+    /* ── Accuracy row ── */
+    .accuracy-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.8rem;
+      margin: 0.8rem 0;
+    }
+
+    .acc-card {
+      background: #fff;
+      border-radius: 10px;
+      padding: 0.8rem 1rem;
+      border: 1px solid #e0e0e0;
+      text-align: center;
+    }
+
+    .acc-card .label { font-size: 0.78rem; color: #666; }
+    .acc-card .value { font-size: 1.2rem; font-weight: 700; color: #1a73e8; }
+
+    /* ── Report image ── */
+    #report-img-wrapper, #batch-report-wrapper {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1rem;
+      margin: 1rem 0;
+      text-align: center;
+      border: 1px solid #e0e0e0;
+    }
+
+    #report-img-wrapper img, #batch-report-wrapper img {
+      max-width: 100%;
+      border-radius: 8px;
+    }
+
+    /* ── Localization ── */
+    .loc-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.8rem;
+      margin: 0.8rem 0;
+    }
+
+    /* ── AI Diagnosis box ── */
+    .ai-diagnosis-box {
+      background: linear-gradient(135deg, #f0f4ff 0%, #e8f0fe 100%);
+      border: 1px solid #a8c7fa;
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-top: 1rem;
+    }
+
+    .ai-diagnosis-box h4 { color: #1a56db; margin-bottom: 0.8rem; }
+
+    .ai-diagnosis-content { font-size: 0.9rem; line-height: 1.7; color: #333; }
+    .ai-diagnosis-content h1,
+    .ai-diagnosis-content h2,
+    .ai-diagnosis-content h3 { color: #1a56db; margin: 0.8rem 0 0.4rem; }
+    .ai-diagnosis-content ul,
+    .ai-diagnosis-content ol { padding-left: 1.4rem; }
+    .ai-diagnosis-content strong { color: #1a56db; }
+
+    /* ── Divider ── */
+    .divider { border: none; border-top: 1px solid #e0e0e0; margin: 1.2rem 0; }
+
+    /* ── Section title ── */
+    .section-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #333;
+      margin: 1rem 0 0.6rem;
+    }
+
+    /* ── Spinner ── */
+    .spinner-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      padding: 0.8rem 0;
+      color: #1a73e8;
+      font-weight: 600;
+    }
+
+    .spinner {
+      width: 22px; height: 22px;
+      border: 3px solid #c5d8fb;
+      border-top-color: #1a73e8;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Batch table ── */
+    .batch-table-wrap { overflow-x: auto; margin: 1rem 0; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      background: #fff;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    thead th {
+      background: #1a73e8;
+      color: #fff;
+      padding: 0.7rem 1rem;
+      text-align: left;
+      font-weight: 600;
+    }
+
+    tbody tr:nth-child(even) { background: #f5f7ff; }
+    tbody td { padding: 0.6rem 1rem; border-bottom: 1px solid #eee; }
+
+    .badge-tumor {
+      background: #fde8e8;
+      color: #c62828;
+      border-radius: 20px;
+      padding: 0.2rem 0.7rem;
+      font-weight: 700;
+      font-size: 0.8rem;
+    }
+
+    .badge-clear {
+      background: #e6f4ea;
+      color: #1b5e20;
+      border-radius: 20px;
+      padding: 0.2rem 0.7rem;
+      font-weight: 700;
+      font-size: 0.8rem;
+    }
+
+    /* ── Batch summary cards ── */
+    .batch-summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.8rem;
+      margin: 1rem 0;
+    }
+
+    /* ── Info box ── */
+    .info-box {
+      background: #e8f0fe;
+      border: 1px solid #a8c7fa;
+      border-radius: 8px;
+      padding: 0.8rem 1rem;
+      font-size: 0.85rem;
+      color: #1a56db;
+      margin: 0.6rem 0;
+    }
+
+    /* ── Error box ── */
+    .error-box {
+      background: #fde8e8;
+      border: 1px solid #f5c6c6;
+      border-radius: 8px;
+      padding: 0.8rem 1rem;
+      font-size: 0.85rem;
+      color: #c62828;
+      margin: 0.6rem 0;
+    }
+
+    /* ── Hidden ── */
+    .hidden { display: none !important; }
+
+    /* ── Responsive ── */
+    @media (max-width: 900px) {
+      body { flex-direction: column; }
+      #sidebar { width: 100%; height: auto; position: static; flex-direction: row; flex-wrap: wrap; }
+      .metrics-row, .accuracy-row, .loc-row { grid-template-columns: repeat(2, 1fr); }
+      .upload-grid { grid-template-columns: 1fr; }
+      .batch-summary { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════
+     SIDEBAR
+══════════════════════════════════════════════════════════ -->
+<aside id="sidebar">
+  <div class="logo">🏥 Pancreas AI</div>
+
+  <hr />
+
+  <h4>How to Use</h4>
+  <ul>
+    <li>Choose a mode below</li>
+    <li>Upload a CT scan slice (.png)</li>
+    <li>Optionally upload the ground truth mask</li>
+    <li>View detection &amp; localization results</li>
+  </ul>
+
+  <hr />
+
+  <h4>Model Info</h4>
+  <ul>
+    <li><strong>Architecture:</strong> Hybrid GAT U-Net</li>
+    <li><strong>Input:</strong> 256 × 256 grayscale CT</li>
+    <li><strong>Task:</strong> Pancreatic tumor segmentation</li>
+    <li><strong>Dataset:</strong> MSD Task07 Pancreas</li>
+  </ul>
+
+  <hr />
+
+  <div class="slider-label">
+    <span>Detection Threshold</span>
+    <span id="threshold-val">0.50</span>
+  </div>
+  <input type="range" id="threshold-slider" min="0.1" max="0.9" step="0.05" value="0.5" />
+  <p style="font-size:0.75rem;color:#888;">Pixels above this probability are classified as tumor.</p>
+
+  <hr />
+
+  <small>
+    Hybrid GAT U-Net for Pancreatic Tumor Detection &amp; Localization<br />
+    MSD Task07 Pancreas Dataset
+  </small>
+</aside>
+
+<!-- ══════════════════════════════════════════════════════════
+     MAIN
+══════════════════════════════════════════════════════════ -->
+<main id="main">
+  <div class="main-header">Pancreatic Tumor Detection &amp; Localization</div>
+  <div class="sub-header">
+    Hybrid GAT U-Net &nbsp;|&nbsp; Upload CT scan slices for AI-powered tumor detection, segmentation, and localization
+  </div>
+
+  <!-- Tabs -->
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('single', this)">Single Scan Analysis</button>
+    <button class="tab-btn" onclick="switchTab('batch', this)">Batch Analysis</button>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════
+       TAB 1 — SINGLE SCAN
+  ══════════════════════════════════════════════════════ -->
+  <div id="tab-single" class="tab-panel active">
+
+    <div class="upload-grid">
+      <!-- CT Upload -->
+      <div class="upload-box">
+        <h4>Upload CT Scan Slice</h4>
+        <label for="ct-input">Browse File</label>
+        <input type="file" id="ct-input" accept=".png,.jpg,.jpeg" onchange="onCTSelected(this)" />
+        <p>Select a preprocessed CT scan PNG<br />(from val_images/images/)</p>
+        <div class="file-name" id="ct-filename"></div>
+      </div>
+
+      <!-- Mask Upload -->
+      <div class="upload-box">
+        <h4>Upload Ground Truth Mask <span style="font-weight:400;color:#888;">(optional)</span></h4>
+        <label for="mask-input">Browse File</label>
+        <input type="file" id="mask-input" accept=".png,.jpg,.jpeg" onchange="onMaskSelected(this)" />
+        <p>Select the corresponding mask PNG<br />(from val_images/masks/)</p>
+        <div class="file-name" id="mask-filename"></div>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="analyze-btn" onclick="runSingleAnalysis()" disabled>
+      Run Analysis
+    </button>
+
+    <!-- Spinner -->
+    <div class="spinner-wrap hidden" id="single-spinner">
+      <div class="spinner"></div> Running AI inference…
+    </div>
+
+    <!-- Error -->
+    <div class="error-box hidden" id="single-error"></div>
+
+    <!-- Results (hidden until analysis runs) -->
+    <div id="single-results" class="hidden">
+      <hr class="divider" />
+
+      <!-- Detection banner -->
+      <div id="detection-banner"></div>
+
+      <!-- Metrics row -->
+      <div class="metrics-row" id="metrics-row"></div>
+
+      <!-- Accuracy row (only when mask provided) -->
+      <div id="accuracy-section" class="hidden">
+        <div class="section-title">Segmentation Accuracy</div>
+        <div class="accuracy-row" id="accuracy-row"></div>
+      </div>
+
+      <!-- Report image -->
+      <div id="report-img-wrapper">
+        <img id="report-img" src="" alt="Analysis Report" />
+      </div>
+
+      <!-- Localization -->
+      <div id="localization-section" class="hidden">
+        <div class="section-title">Tumor Localization (Bounding Box)</div>
+        <div class="loc-row" id="loc-row"></div>
+      </div>
+
+      <hr class="divider" />
+
+      <!-- AI Diagnosis -->
+      <div class="section-title">AI-Powered Diagnosis (Groq)</div>
+      <div class="info-box hidden" id="groq-info">
+        Set the <code>GROQ_API_KEY</code> environment variable to enable AI diagnosis.
+        Get a free key at <a href="https://console.groq.com/keys" target="_blank">console.groq.com/keys</a>.
+      </div>
+
+      <button class="btn-primary hidden" id="diagnose-btn" onclick="runDiagnosis()">
+        Get AI Diagnosis
+      </button>
+
+      <div class="spinner-wrap hidden" id="diagnose-spinner">
+        <div class="spinner"></div> Loading…
+      </div>
+
+      <div class="error-box hidden" id="diagnose-error"></div>
+
+      <div class="ai-diagnosis-box hidden" id="diagnosis-box">
+        <h4>🤖 AI Radiologist Assessment</h4>
+        <div class="ai-diagnosis-content" id="diagnosis-content"></div>
+      </div>
+
+      <hr class="divider" />
+
+      <!-- Download -->
+      <button class="btn-secondary" id="download-btn" onclick="downloadReport()">
+        ⬇ Download Report Image
+      </button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════
+       TAB 2 — BATCH ANALYSIS
+  ══════════════════════════════════════════════════════ -->
+  <div id="tab-batch" class="tab-panel">
+
+    <div class="section-title">Upload Multiple CT Scan Slices</div>
+    <p style="font-size:0.85rem;color:#666;margin-bottom:1rem;">
+      Upload several CT slices to analyze them all at once. Ground truth masks are optional.
+    </p>
+
+    <div class="upload-grid">
+      <div class="upload-box">
+        <h4>CT Scan Slices</h4>
+        <label for="batch-ct-input">Browse Files</label>
+        <input type="file" id="batch-ct-input" accept=".png,.jpg,.jpeg" multiple
+               onchange="onBatchCTSelected(this)" />
+        <p>Select multiple CT scan PNGs</p>
+        <div class="file-name" id="batch-ct-filenames"></div>
+      </div>
+
+      <div class="upload-box">
+        <h4>Ground Truth Masks <span style="font-weight:400;color:#888;">(optional)</span></h4>
+        <label for="batch-mask-input">Browse Files</label>
+        <input type="file" id="batch-mask-input" accept=".png,.jpg,.jpeg" multiple
+               onchange="onBatchMaskSelected(this)" />
+        <p>Same filenames as CT scans</p>
+        <div class="file-name" id="batch-mask-filenames"></div>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="batch-analyze-btn" onclick="runBatchAnalysis()" disabled>
+      Run Batch Analysis
+    </button>
+
+    <div class="spinner-wrap hidden" id="batch-spinner">
+      <div class="spinner"></div> <span id="batch-spinner-text">Analyzing scans…</span>
+    </div>
+
+    <div class="error-box hidden" id="batch-error"></div>
+
+    <!-- Batch results -->
+    <div id="batch-results" class="hidden">
+      <hr class="divider" />
+      <div class="section-title">Batch Results Summary</div>
+
+      <div class="batch-summary" id="batch-summary-cards"></div>
+
+      <div class="batch-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Filename</th>
+              <th>Detection</th>
+              <th>Tumor Pixels</th>
+              <th>Max Conf.</th>
+              <th>Dice</th>
+              <th>IoU</th>
+            </tr>
+          </thead>
+          <tbody id="batch-table-body"></tbody>
+        </table>
+      </div>
+
+      <hr class="divider" />
+
+      <div class="section-title">AI-Powered Batch Summary (Groq)</div>
+      <div class="info-box hidden" id="batch-groq-info">
+        Set the <code>GROQ_API_KEY</code> environment variable to enable AI diagnosis.
+      </div>
+
+      <button class="btn-primary hidden" id="batch-diagnose-btn" onclick="runBatchDiagnosis()">
+        Get AI Batch Summary
+      </button>
+
+      <div class="spinner-wrap hidden" id="batch-diagnose-spinner">
+        <div class="spinner"></div> Loading…
+      </div>
+
+      <div class="error-box hidden" id="batch-diagnose-error"></div>
+
+      <div class="ai-diagnosis-box hidden" id="batch-diagnosis-box">
+        <h4>🤖 AI Batch Assessment</h4>
+        <div class="ai-diagnosis-content" id="batch-diagnosis-content"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ══════════════════════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════════════════════ -->
+<script>
+  // ── State ──────────────────────────────────────────────────────────────────
+  const API = "";   // same origin; change to "http://localhost:8000" for local dev
+  let lastAnalysisResult = null;
+  let lastReportB64 = null;
+  let lastCTFile = null;
+  let batchResults = null;
+  let groqEnabled = false;
+
+  // ── Health check on load ───────────────────────────────────────────────────
+  window.addEventListener("DOMContentLoaded", async () => {
+    try {
+      const res = await fetch(`${API}/health`);
+      const data = await res.json();
+      groqEnabled = data.groq_configured;
+    } catch {}
+  });
+
+  // ── Threshold slider ───────────────────────────────────────────────────────
+  document.getElementById("threshold-slider").addEventListener("input", function () {
+    document.getElementById("threshold-val").textContent = parseFloat(this.value).toFixed(2);
+  });
+
+  function getThreshold() {
+    return parseFloat(document.getElementById("threshold-slider").value);
+  }
+
+  // ── Tab switching ──────────────────────────────────────────────────────────
+  function switchTab(name, btn) {
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById(`tab-${name}`).classList.add("active");
+    btn.classList.add("active");
+  }
+
+  // ── File selection ─────────────────────────────────────────────────────────
+  function onCTSelected(input) {
+    const f = input.files[0];
+    document.getElementById("ct-filename").textContent = f ? f.name : "";
+    lastCTFile = f || null;
+    document.getElementById("analyze-btn").disabled = !f;
+    // Reset results
+    document.getElementById("single-results").classList.add("hidden");
+    document.getElementById("single-error").classList.add("hidden");
+  }
+
+  function onMaskSelected(input) {
+    const f = input.files[0];
+    document.getElementById("mask-filename").textContent = f ? f.name : "";
+  }
+
+  function onBatchCTSelected(input) {
+    const files = Array.from(input.files);
+    document.getElementById("batch-ct-filenames").textContent =
+      files.length ? `${files.length} file(s) selected` : "";
+    document.getElementById("batch-analyze-btn").disabled = files.length === 0;
+    document.getElementById("batch-results").classList.add("hidden");
+  }
+
+  function onBatchMaskSelected(input) {
+    const files = Array.from(input.files);
+    document.getElementById("batch-mask-filenames").textContent =
+      files.length ? `${files.length} file(s) selected` : "";
+  }
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+  function show(id)   { document.getElementById(id).classList.remove("hidden"); }
+  function hide(id)   { document.getElementById(id).classList.add("hidden"); }
+  function setText(id, txt) { document.getElementById(id).textContent = txt; }
+  function setHTML(id, html) { document.getElementById(id).innerHTML = html; }
+
+  function metricCard(label, value, extraClass = "") {
+    return `<div class="metric-card ${extraClass}">
+      <h3>${label}</h3><p>${value}</p>
+    </div>`;
+  }
+
+  function accCard(label, value) {
+    return `<div class="acc-card"><div class="label">${label}</div><div class="value">${value}</div></div>`;
+  }
+
+  function locCard(label, value) {
+    return `<div class="acc-card"><div class="label">${label}</div><div class="value">${value}</div></div>`;
+  }
+
+  function pct(v) { return (v * 100).toFixed(2) + "%"; }
+  function conf(v) { return (v * 100).toFixed(1) + "%"; }
+
+  // ── Single scan analysis ───────────────────────────────────────────────────
+  async function runSingleAnalysis() {
+    const ctInput   = document.getElementById("ct-input");
+    const maskInput = document.getElementById("mask-input");
+
+    if (!ctInput.files[0]) return;
+
+    // UI: loading state
+    hide("single-results");
+    hide("single-error");
+    show("single-spinner");
+    document.getElementById("analyze-btn").disabled = true;
+
+    const fd = new FormData();
+    fd.append("ct_file", ctInput.files[0]);
+    if (maskInput.files[0]) fd.append("mask_file", maskInput.files[0]);
+    fd.append("threshold", getThreshold());
+
+    try {
+      const res = await fetch(`${API}/api/analyze`, { method: "POST", body: fd });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || "Server error");
+      }
+      const data = await res.json();
+      lastAnalysisResult = data;
+      lastReportB64 = data.report_image;
+      renderSingleResults(data);
+    } catch (e) {
+      show("single-error");
+      document.getElementById("single-error").textContent = `Error: ${e.message}`;
+    } finally {
+      hide("single-spinner");
+      document.getElementById("analyze-btn").disabled = false;
+    }
+  }
+
+  // ── Render single results ──────────────────────────────────────────────────
+  function renderSingleResults(data) {
+    // Detection banner
+    const detected = data.tumor_detected;
+    setHTML("detection-banner", metricCard(
+      "DETECTION RESULT",
+      detected ? "TUMOR DETECTED" : "NO TUMOR DETECTED",
+      detected ? "detection-positive" : "detection-negative"
+    ));
+
+    // Metrics row
+    setHTML("metrics-row",
+      metricCard("Tumor Pixels", data.tumor_pixels.toLocaleString()) +
+      metricCard("Coverage", data.coverage_pct.toFixed(2) + "%") +
+      metricCard("Max Confidence", conf(data.max_confidence)) +
+      metricCard("Threshold", data.threshold)
+    );
+
+    // Accuracy row (only if mask was provided)
+    if (data.metrics) {
+      const m = data.metrics;
+      setHTML("accuracy-row",
+        accCard("Dice Score",   pct(m.dice)) +
+        accCard("IoU (Jaccard)", pct(m.iou)) +
+        accCard("Sensitivity",  pct(m.sensitivity)) +
+        accCard("Precision",    pct(m.precision))
+      );
+      show("accuracy-section");
+    } else {
+      hide("accuracy-section");
+    }
+
+    // Report image
+    document.getElementById("report-img").src = `data:image/png;base64,${data.report_image}`;
+
+    // Localization bounding box
+    if (detected && data.bbox) {
+      const b = data.bbox;
+      setHTML("loc-row",
+        locCard("X range (px)", `${b.col_min} – ${b.col_max}`) +
+        locCard("Y range (px)", `${b.row_min} – ${b.row_max}`) +
+        locCard("Width (px)",   b.width) +
+        locCard("Height (px)",  b.height)
+      );
+      show("localization-section");
+    } else {
+      hide("localization-section");
+    }
+
+    // AI Diagnosis button / info
+    hide("diagnosis-box");
+    hide("diagnose-error");
+    hide("diagnose-spinner");
+    if (groqEnabled) {
+      show("diagnose-btn");
+      hide("groq-info");
+    } else {
+      hide("diagnose-btn");
+      show("groq-info");
+    }
+
+    show("single-results");
+  }
+
+  // ── AI Diagnosis (single) ──────────────────────────────────────────────────
+  async function runDiagnosis() {
+    const ctInput = document.getElementById("ct-input");
+    if (!ctInput.files[0] || !lastAnalysisResult) return;
+
+    hide("diagnosis-box");
+    hide("diagnose-error");
+    show("diagnose-spinner");
+    document.getElementById("diagnose-btn").disabled = true;
+
+    const data = lastAnalysisResult;
+    const fd = new FormData();
+    fd.append("ct_file", ctInput.files[0]);
+    fd.append("tumor_detected", data.tumor_detected);
+    fd.append("tumor_pixels",   data.tumor_pixels);
+    fd.append("coverage_pct",   data.coverage_pct);
+    fd.append("max_confidence", data.max_confidence);
+    fd.append("threshold",      data.threshold);
+    if (data.metrics) fd.append("metrics_json", JSON.stringify(data.metrics));
+    if (data.bbox)    fd.append("bbox_json",    JSON.stringify(data.bbox));
+
+    try {
+      const res = await fetch(`${API}/api/diagnose`, { method: "POST", body: fd });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || "Groq API error");
+      }
+      const result = await res.json();
+      document.getElementById("diagnosis-content").innerHTML =
+        marked.parse(result.diagnosis);
+      show("diagnosis-box");
+    } catch (e) {
+      show("diagnose-error");
+      document.getElementById("diagnose-error").textContent = `Error: ${e.message}`;
+    } finally {
+      hide("diagnose-spinner");
+      document.getElementById("diagnose-btn").disabled = false;
+    }
+  }
+
+  // ── Download report ────────────────────────────────────────────────────────
+  function downloadReport() {
+    if (!lastReportB64) return;
+    const filename = lastAnalysisResult
+      ? `report_${lastAnalysisResult.filename}`
+      : "report.png";
+    const a = document.createElement("a");
+    a.href = `data:image/png;base64,${lastReportB64}`;
+    a.download = filename;
+    a.click();
+  }
+
+  // ── Batch analysis ─────────────────────────────────────────────────────────
+  async function runBatchAnalysis() {
+    const ctInput   = document.getElementById("batch-ct-input");
+    const maskInput = document.getElementById("batch-mask-input");
+
+    if (!ctInput.files.length) return;
+
+    hide("batch-results");
+    hide("batch-error");
+    show("batch-spinner");
+    document.getElementById("batch-analyze-btn").disabled = true;
+    document.getElementById("batch-spinner-text").textContent =
+      `Analyzing ${ctInput.files.length} scan(s)…`;
+
+    const fd = new FormData();
+    Array.from(ctInput.files).forEach(f => fd.append("ct_files", f));
+    if (maskInput.files.length) {
+      Array.from(maskInput.files).forEach(f => fd.append("mask_files", f));
+    }
+    fd.append("threshold", getThreshold());
+
+    try {
+      const res = await fetch(`${API}/api/batch`, { method: "POST", body: fd });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || "Server error");
+      }
+      const data = await res.json();
+      batchResults = data;
+      renderBatchResults(data);
+    } catch (e) {
+      show("batch-error");
+      document.getElementById("batch-error").textContent = `Error: ${e.message}`;
+    } finally {
+      hide("batch-spinner");
+      document.getElementById("batch-analyze-btn").disabled = false;
+    }
+  }
+
+  // ── Render batch results ───────────────────────────────────────────────────
+  function renderBatchResults(data) {
+    // Summary cards
+    const meanDiceStr = data.mean_dice !== null
+      ? pct(data.mean_dice)
+      : "N/A (no masks)";
+
+    setHTML("batch-summary-cards",
+      metricCard("Total Scans",      data.total) +
+      metricCard("Tumors Detected",  `${data.detected_count}/${data.total}`) +
+      metricCard("Mean Dice Score",  meanDiceStr)
+    );
+
+    // Table rows
+    const rows = data.results.map(r => `
+      <tr>
+        <td>${r.name}</td>
+        <td>${r.detected
+          ? '<span class="badge-tumor">TUMOR</span>'
+          : '<span class="badge-clear">CLEAR</span>'}</td>
+        <td>${r.pixels.toLocaleString()}</td>
+        <td>${conf(r.confidence)}</td>
+        <td>${r.dice   !== null ? pct(r.dice)  : "—"}</td>
+        <td>${r.iou    !== null ? pct(r.iou)   : "—"}</td>
+      </tr>`).join("");
+    setHTML("batch-table-body", rows);
+
+    // AI diagnosis button
+    hide("batch-diagnosis-box");
+    hide("batch-diagnose-error");
+    if (groqEnabled) {
+      show("batch-diagnose-btn");
+      hide("batch-groq-info");
+    } else {
+      hide("batch-diagnose-btn");
+      show("batch-groq-info");
+    }
+
+    show("batch-results");
+  }
+
+  // ── AI Batch Diagnosis ─────────────────────────────────────────────────────
+  async function runBatchDiagnosis() {
+    if (!batchResults) return;
+
+    hide("batch-diagnosis-box");
+    hide("batch-diagnose-error");
+    show("batch-diagnose-spinner");
+    document.getElementById("batch-diagnose-btn").disabled = true;
+
+    const fd = new FormData();
+    fd.append("total",          batchResults.total);
+    fd.append("detected_count", batchResults.detected_count);
+    if (batchResults.mean_dice !== null) {
+      fd.append("mean_dice", batchResults.mean_dice);
+    }
+    fd.append("results_json", JSON.stringify(batchResults.results));
+
+    try {
+      const res = await fetch(`${API}/api/batch-diagnose`, { method: "POST", body: fd });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || "Groq API error");
+      }
+      const result = await res.json();
+      document.getElementById("batch-diagnosis-content").innerHTML =
+        marked.parse(result.diagnosis);
+      show("batch-diagnosis-box");
+    } catch (e) {
+      show("batch-diagnose-error");
+      document.getElementById("batch-diagnose-error").textContent = `Error: ${e.message}`;
+    } finally {
+      hide("batch-diagnose-spinner");
+      document.getElementById("batch-diagnose-btn").disabled = false;
+    }
+  }
+</script>
+
+</body>
+</html>
+

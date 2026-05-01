@@ -1,0 +1,17 @@
+# Pancreatic Tumor Detection - Deployment Dependencies
+fastapi==0.115.0
+uvicorn[standard]==0.30.0
+python-multipart==0.0.9
+python-dotenv==1.0.1
+torch==2.3.1
+torchvision==0.18.1
+albumentations==1.4.11
+opencv-python-headless==4.10.0.84
+numpy==1.26.4
+Pillow==10.4.0
+matplotlib==3.9.1
+groq==0.9.0
+nibabel==5.2.1
+scikit-image==0.24.0
+scikit-learn==1.5.1
+tqdm==4.66.4
